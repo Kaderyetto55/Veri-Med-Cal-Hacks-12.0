@@ -1,345 +1,72 @@
-# VeriMed - AI-Powered Counterfeit Medicine Detection
+# VeriMed
 
-[![Cal Hacks 12.0](https://img.shields.io/badge/Cal%20Hacks-12.0-blue.svg)](https://calhacks.io)
-[![React Native](https://img.shields.io/badge/React%20Native-0.81.5-61DAFB.svg)](https://reactnative.dev)
-[![Expo](https://img.shields.io/badge/Expo-~54.0.20-000020.svg)](https://expo.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-97.3%-3178C6.svg)](https://www.typescriptlang.org)
-[![TensorFlow](https://img.shields.io/badge/TensorFlow-4.22.0-FF6F00.svg)](https://tensorflow.org)
+**A phone app prototype for checking whether a medicine might be counterfeit.** Built over a weekend at Cal Hacks 12.0, October 2025.
 
- Project Overview
+> **This is a prototype, not a medical tool.** It has no trained detection model, so its scan results say nothing about a real medicine. If you suspect a medicine is fake, don't take it, and ask a pharmacist or your local health authority.
 
-VeriMed is a comprehensive mobile-first platform that empowers consumers, healthcare workers, and pharmacies to detect counterfeit medications using smartphone cameras and advanced AI/ML technology. The system aims to reduce the estimated **250,000+ annual deaths** caused by fake medicines, particularly in developing countries where up to **70% of certain medications** may be counterfeit.
+## Why we built it
 
- Key Objectives
+The World Health Organization [estimated in 2017](https://www.who.int/news-room/fact-sheets/detail/substandard-and-falsified-medical-products) that about 1 in 10 medical products sampled in low- and middle-income countries were substandard or falsified. A fake can be hard to spot by eye, and many people buy medicine far from a lab that could test it. Most of them have a phone.
 
-- **Instant Detection**: Provide real-time counterfeit detection via smartphone camera
-- **Global Database**: Create a crowdsourced database of counterfeit medicine reports
-- **Offline Functionality**: Enable detection in areas with limited connectivity
-- **Professional Integration**: Partner with pharmacies and health authorities
-- **Life-Saving Impact**: Prevent counterfeit medicine consumption worldwide
+VeriMed explores what a check could look like: photograph the pill, the packaging or the batch code, and get a clear answer about what to do next.
 
----
+## What works and what doesn't
 
- Features
+| Part | Status | Details |
+|---|---|---|
+| Screens and navigation | Built | Home, scan, results, reports, profile, data collection, training and testing |
+| Camera and gallery | Built | Choose packaging, pill or batch code, then take a photo or pick one |
+| Sharing a result | Built | Uses the phone's share menu |
+| Model designs | Written, untrained | Three image models and one that combines their scores, in TensorFlow.js |
+| Detection | **Placeholder** | See the next section |
+| Sign-in and accounts | Placeholder | Any details are accepted; Firebase isn't connected |
+| Counterfeit reports | Placeholder | Shows sample reports; new ones aren't sent anywhere |
+| Data collection and training | Incomplete | The code is there, but image pixels aren't read yet, so a model couldn't learn from them |
+| Offline use, text recognition | Not built | Planned |
 
-**Phase 1: Mobile Foundation** ✅ COMPLETE
-- **React Native/Expo** mobile application
-- **Camera-based** medicine scanning
-- **User authentication** and role-based profiles
-- **Counterfeit reporting** system
-- **Offline functionality** for remote areas
-- **Modern, intuitive UI/UX** design
+## What a scan returns today
 
- **Phase 2: Data Collection & ML Setup** ✅ COMPLETE
-- **Synthetic data generation** for training
-- **Real-world data collection** pipeline
-- **Image preprocessing** and augmentation
-- **Metadata management** system
-- **Export functionality** for ML training
+- **From the gallery:** a sample medicine with random scores.
+- **From the camera:** the scan is expected to stop with a "Scan Failed" message, because the image preparation step asks for a flip setting that Expo doesn't have.
 
-**Phase 3: ML Integration & Testing** ✅ COMPLETE
-- **Real-time ML inference** on mobile devices
-- **Multi-model architecture** (packaging, pill, batch code, fusion)
-- **Comprehensive training pipeline** with progress tracking
-- **Model testing suite** with performance metrics
-- **Model deployment** and versioning system
-- **Professional ML dashboard** for training and monitoring
+Fixing that error alone would uncover a worse one. With no model loaded, the score falls back to a neutral 50%, which is below the 70% needed to pass, so the app would call every medicine counterfeit. It should say "I can't tell" instead, because a confident wrong answer about medicine can hurt someone in either direction.
 
----
+There are no accuracy figures here because nothing has been trained or measured. Any scores on the model testing screen are not real results.
 
- Tech Stack
+## Run it
 
-### **Mobile Application**
-- **React Native** with **Expo** for rapid development
-- **TypeScript** for complete type safety
-- **React Navigation** for seamless navigation
-- **Expo Camera** for image capture and processing
+You need Node.js and a phone or simulator with Expo.
 
-### **Backend & Database**
-- **Firebase Authentication** for user management
-- **Firestore** for real-time data storage
-- **Firebase Storage** for image management
-- **Cloud Functions** for serverless processing
+```bash
+git clone https://github.com/Kaderyetto55/Veri-Med-Cal-Hacks-12.0.git
+cd Veri-Med-Cal-Hacks-12.0
+npm install --legacy-peer-deps
+npx expo start
+```
 
-### **AI/ML Pipeline**
-- **TensorFlow Lite** for on-device inference
-- **TensorFlow.js** for model training
-- **OpenCV** for image preprocessing
-- **Custom CNN models** for counterfeit detection
-- **Google ML Kit** for OCR and text recognition
+The iOS bundle builds, but `npx tsc --noEmit` still reports type errors. Several come from an Expo file storage API that changed, which also stops saved training photos from working.
 
-### **Development Tools**
-- **Expo CLI** for development and testing
-- **TypeScript** for type safety and error prevention
-- **ESLint** for code quality
-- **Git** for version control
-
----
-
- App Architecture
+## How it's organized
 
 ```
 src/
-├── components/          # Reusable UI components
-├── screens/            # Screen components
-│   ├── LoginScreen.tsx
-│   ├── RegisterScreen.tsx
-│   ├── HomeScreen.tsx
-│   ├── ScanScreen.tsx
-│   ├── ResultsScreen.tsx
-│   ├── ReportsScreen.tsx
-│   ├── ProfileScreen.tsx
-│   ├── DataCollectionScreen.tsx
-│   ├── TrainingDashboardScreen.tsx
-│   └── ModelTestingScreen.tsx
-├── navigation/         # Navigation configuration
-│   └── AppNavigator.tsx
-├── services/          # Business logic services
-│   ├── firebase.ts
-│   ├── mlService.ts
-│   ├── inferenceService.ts
-│   ├── dataCollectionService.ts
-│   ├── trainingPipeline.ts
-│   ├── modelArchitecture.ts
-│   ├── modelDeployment.ts
-│   └── modelTestingService.ts
-├── utils/             # Utility functions
-│   ├── dataCollection.ts
-│   └── imagePreprocessing.ts
-└── types/             # TypeScript type definitions
-    └── index.ts
+  navigation/   moving between screens
+  screens/      everything the user sees
+  services/     model designs, training, scanning and data collection
+  utils/        image preparation and sample data
+  types/        shared TypeScript types
 ```
 
----
+**Made with** React Native, Expo, TypeScript and TensorFlow.js.
 
- Getting Started
+## What comes next
 
- **Prerequisites**
-- **Node.js** (v16 or higher)
-- **npm** or **yarn**
-- **Expo CLI** (`npm install -g @expo/cli`)
-- **iOS Simulator** or **Android Emulator** (for testing)
-- **Expo Go** app on your mobile device
+1. Fix the camera scan, and return "can't tell" when no trained model is available.
+2. Read real pixels from photos, and fix file storage.
+3. Start small: collect verified photos of one medicine's packaging, real and fake, with help from a pharmacist.
+4. Train one model and publish how often it is wrong, especially how often it calls a fake medicine real.
+5. Connect accounts and reports, with a person reviewing each report.
 
- **Installation**
+## Credits
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/Kaderyetto55/Veri-Med-Cal-Hacks-12.0.git
-   cd Veri-Med-Cal-Hacks-12.0/VeriMed
-   ```
-
-2. **Install dependencies**
-   ```bash
-   npm install --legacy-peer-deps
-   ```
-
-3. **Start the development server**
-   ```bash
-   npx expo start --clear --port 8083
-   ```
-
-4. **Run on device/simulator**
-   - **Mobile Device**: Scan QR code with Expo Go app
-   - **iOS Simulator**: Press `i` in terminal
-   - **Android Emulator**: Press `a` in terminal
-   - **Web Browser**: Press `w` in terminal
-
-### **Configuration**
-
-#### **Firebase Setup** (Optional for Demo)
-1. Create a Firebase project at [Firebase Console](https://console.firebase.google.com)
-2. Enable Authentication and Firestore
-3. Update `src/services/firebase.ts` with your Firebase config
-
-#### **Environment Variables** (Optional)
-Create a `.env` file in the root directory:
-```env
-FIREBASE_API_KEY=your_api_key
-FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
-FIREBASE_PROJECT_ID=your_project_id
-FIREBASE_STORAGE_BUCKET=your_project.appspot.com
-FIREBASE_MESSAGING_SENDER_ID=your_sender_id
-FIREBASE_APP_ID=your_app_id
-```
-
----
-
- ML Pipeline
-
-### **Model Architecture**
-
-#### **1. Packaging Detection CNN**
-- **Input**: 800x600x3 RGB images
-- **Purpose**: Analyze packaging authenticity
-- **Features**: Logo quality, font consistency, color accuracy, spelling errors
-
-#### **2. Pill Recognition CNN**
-- **Input**: 512x512x3 RGB images
-- **Purpose**: Identify pill characteristics
-- **Features**: Shape, color, size, markings, texture
-
-#### **3. Batch Code Validation CNN**
-- **Input**: 400x200x3 RGB images
-- **Purpose**: Validate batch codes and OCR
-- **Features**: Format validation, checksum verification, manufacturer matching
-
-#### **4. Fusion Network**
-- **Input**: Combined scores from all models
-- **Purpose**: Final counterfeit decision
-- **Features**: Weighted combination, confidence scoring, reasoning
-
-### **Training Pipeline**
-
-1. **Data Collection**: Real-world and synthetic data
-2. **Preprocessing**: Image normalization and augmentation
-3. **Model Training**: Custom CNN architectures
-4. **Evaluation**: Comprehensive metrics and testing
-5. **Deployment**: TensorFlow Lite conversion
-6. **Monitoring**: Performance tracking and updates
-
-### **Real-time Inference**
-
-- **On-device Processing**: No internet required
-- **Multi-model Analysis**: Parallel model execution
-- **Confidence Scoring**: Detailed reasoning and scores
-- **Performance Optimization**: <5 second inference time
-
----
-
- User Roles
-
- Consumer**
-- **Scan medicines** for authenticity verification
-- **View scan history** and results
-- **Report suspicious** medicines
-- **Access basic** detection features
-
- Healthcare Worker**
-- **Enhanced scanning** capabilities
-- **Access verified reports** database
-- **Professional verification** tools
-- **Advanced analytics** and insights
-
-Pharmacist**
-- **Batch code verification** system
-- **Inventory management** tools
-- **Professional reporting** capabilities
-- **Quality assurance** features
-
----
-
-Privacy & Security
-
-- **No Personal Health Information** stored
-- **Local Processing** for sensitive data
-- **Encrypted Data Transmission** for all communications
-- **GDPR Compliant** data handling
-- **User Consent** for all data collection
-- **Secure Authentication** with Firebase
-
----
-
-Data Collection Strategy
-
-### **Synthetic Data Generation**
-- **Packaging Analysis**: 50-100 images with subtle alterations
-- **Pill Recognition**: NIH Pill Image Recognition dataset integration
-- **Batch Code Validation**: OCR with Google ML Kit
-- **Quality Variations**: Rotation, brightness, blur, color changes
-
-### **Real-world Data Collection**
-- **User Contributions**: Crowdsourced image collection
-- **Quality Assessment**: Automated quality scoring
-- **Metadata Tracking**: Comprehensive data annotation
-- **Export Functionality**: ML training data preparation
-
----
-
- Testing & Validation
-
-### **Comprehensive Test Suite**
-- **Service Initialization** tests
-- **Model Loading** verification
-- **Inference Capability** testing
-- **Performance Benchmarking** (speed, memory)
-- **Integration Testing** for end-to-end workflows
-- **Error Handling** validation
-
-### **Performance Metrics**
-- **Inference Time**: <5 seconds average
-- **Memory Usage**: <50MB typical
-- **Accuracy**: 85%+ on test data
-- **Precision/Recall**: 82%+ for counterfeit detection
-- **F1 Score**: 85%+ overall performance
-
----
-
-Offline Functionality
-
-- **Core Detection Features** work without internet
-- **Pre-downloaded ML Models** for offline inference
-- **Local Data Caching** for recent scans
-- **Sync Capability** when connectivity available
-- **Progressive Enhancement** with online features
-
----
-
- Future Enhancements
-
-### **Phase 4: Advanced Features**
-- **Blockchain Verification** for medicine authenticity
-- **Global Health Authority** integration
-- **Real-time Alert System** for counterfeit outbreaks
-- **Advanced Analytics** and reporting
-
-### **Phase 5: Scale & Impact**
-- **Multi-language Support** for global reach
-- **API Integration** with pharmaceutical companies
-- **Government Partnership** programs
-- **Research Collaboration** with universities
-
----
-
- Impact & Statistics
-
-### **Global Problem**
-- **250,000+ deaths** annually from counterfeit medicines
-- **70% of medications** counterfeit in some regions
-- **$200+ billion** global counterfeit drug market
-- **Limited detection** methods in developing countries
-
-### **VeriMed Solution**
-- **Instant Detection** via smartphone camera
-- **Global Accessibility** with offline functionality
-- **Crowdsourced Database** for pattern recognition
-- **Professional Integration** with healthcare systems
-
----
-
-Contributing
-
-1. **Fork the repository**
-2. **Create a feature branch** (`git checkout -b feature/amazing-feature`)
-3. **Commit your changes** (`git commit -m 'Add amazing feature'`)
-4. **Push to the branch** (`git push origin feature/amazing-feature`)
-5. **Open a Pull Request**
-
-### **Development Guidelines**
-- Follow **TypeScript** best practices
-- Write **comprehensive tests** for new features
-- Update **documentation** for any changes
-- Follow **React Native** coding standards
-
----
-
- License
-
-This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for details.
-
----
-
-  Cal Hacks 12.0
-
-This project was developed for **Cal Hacks 12.0** with the goal of creating a real-world solution to combat counterfeit medicines and improve global health outcomes.
-
+Built by Abdoul Kader Camara and a teammate at Cal Hacks 12.0.
