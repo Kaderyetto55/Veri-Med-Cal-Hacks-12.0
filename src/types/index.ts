@@ -1,4 +1,6 @@
 
+import type { Verdict } from '../utils/verdict';
+
 export interface User {
   id: string;
   email: string;
@@ -17,20 +19,18 @@ export interface Medicine {
   manufacturer: string;
   batchCode: string;
   expiryDate: string;
-  isAuthentic: boolean;
-  confidence: number;
   detectedAt: Date;
 }
 
 export interface ScanResult {
   medicine: Medicine;
-  isCounterfeit: boolean;
-  confidence: number;
+  verdict: Verdict;
+  confidence: number | null; // null when the verdict is "unknown"
   analysisDetails: {
-    packagingScore: number;
-    pillScore: number;
-    batchCodeScore: number;
-    overallScore: number;
+    // null for any check that didn't run
+    packagingScore: number | null;
+    pillScore: number | null;
+    batchCodeScore: number | null;
     processingTime?: number;
     modelVersions?: {
       packaging: string;

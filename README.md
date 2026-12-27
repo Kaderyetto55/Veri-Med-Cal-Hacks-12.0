@@ -18,7 +18,7 @@ VeriMed explores what a check could look like: photograph the pill, the packagin
 | Camera and gallery | Built | Choose packaging, pill or batch code, then take a photo or pick one |
 | Sharing a result | Built | Uses the phone's share menu |
 | Model designs | Written, untrained | Three image models and one that combines their scores, in TensorFlow.js |
-| Detection | **Placeholder** | See the next section |
+| Detection | **Not working yet** | Answers "I can't tell" until a model is trained; see the next section |
 | Sign-in and accounts | Placeholder | Any details are accepted; Firebase isn't connected |
 | Counterfeit reports | Placeholder | Shows sample reports; new ones aren't sent anywhere |
 | Data collection and training | Incomplete | The code is there, but image pixels aren't read yet, so a model couldn't learn from them |
@@ -26,10 +26,17 @@ VeriMed explores what a check could look like: photograph the pill, the packagin
 
 ## What a scan returns today
 
-- **From the gallery:** a sample medicine with random scores.
-- **From the camera:** the scan is expected to stop with a "Scan Failed" message, because the image preparation step asks for a flip setting that Expo doesn't have.
+**"I can't tell."** Every photo, from the camera or the gallery, gets that answer, because there is no trained model to check it.
 
-Fixing that error alone would uncover a worse one. With no model loaded, the score falls back to a neutral 50%, which is below the 70% needed to pass, so the app would call every medicine counterfeit. It should say "I can't tell" instead, because a confident wrong answer about medicine can hurt someone in either direction.
+That is on purpose. An early version filled the gap with random or default scores, so it could call a real medicine fake or a fake one real. A confident wrong answer about medicine can hurt someone, so the app now only gives a verdict when a model has checked the photo and the score is clear:
+
+| Score (0% to 100% likely authentic) | Answer |
+|---|---|
+| 70% or more | Looks authentic |
+| 30% or less | May be counterfeit |
+| In between, or nothing checked | I can't tell |
+
+The rule is in [`src/utils/verdict.ts`](src/utils/verdict.ts), and `npm test` checks it (Node.js 22.18 or newer). The 70% and 30% limits are starting points, not measured ones.
 
 There are no accuracy figures here because nothing has been trained or measured. Any scores on the model testing screen are not real results.
 
@@ -61,11 +68,10 @@ src/
 
 ## What comes next
 
-1. Fix the camera scan, and return "can't tell" when no trained model is available.
-2. Read real pixels from photos, and fix file storage.
-3. Start small: collect verified photos of one medicine's packaging, real and fake, with help from a pharmacist.
-4. Train one model and publish how often it is wrong, especially how often it calls a fake medicine real.
-5. Connect accounts and reports, with a person reviewing each report.
+1. Read real pixels from photos, and fix file storage.
+2. Start small: collect verified photos of one medicine's packaging, real and fake, with help from a pharmacist.
+3. Train one model and publish how often it is wrong, especially how often it calls a fake medicine real.
+4. Connect accounts and reports, with a person reviewing each report.
 
 ## Credits
 

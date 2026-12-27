@@ -153,11 +153,11 @@ class ModelTestingService {
     try {
       const result = await inferenceService.testInference();
       
-      const passed = result !== null && result.confidence >= 0 && result.confidence <= 1;
+      const passed = result.confidence !== null;
       const score = passed ? 100 : 0;
       const details = passed 
-        ? `Inference successful (confidence: ${(result.confidence * 100).toFixed(1)}%)`
-        : 'Inference failed';
+        ? `Verdict: ${result.verdict}`
+        : 'No verdict: no trained model checked the image';
 
       return {
         testName: 'Inference Capability',
@@ -421,10 +421,7 @@ class ModelTestingService {
       // Test complete workflow
       const result = await inferenceService.testInference();
       
-      const passed = result !== null && 
-                   result.confidence >= 0 && 
-                   result.confidence <= 1 &&
-                   result.reasoning.length > 0;
+      const passed = result.verdict !== 'unknown';
       const score = passed ? 100 : 0;
       const details = passed 
         ? 'End-to-end workflow successful'

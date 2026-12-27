@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import { ScanResult } from '../types';
+import { Verdict } from '../utils/verdict';
 
 type ResultsScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Results'>;
 
@@ -23,6 +24,14 @@ interface Props {
     };
   };
 }
+
+// What each verdict looks like. "unknown" gets its own calm colour, so nobody
+// mistakes it for a pass or a fail.
+const STATUS: Record<Verdict, { text: string; color: string; icon: keyof typeof Ionicons.glyphMap }> = {
+  authentic: { text: 'LOOKS AUTHENTIC', color: '#2E7D32', icon: 'checkmark-circle' },
+  counterfeit: { text: 'MAY BE COUNTERFEIT', color: '#D32F2F', icon: 'warning' },
+  unknown: { text: 'I CAN’T TELL', color: '#455A64', icon: 'help-circle' },
+};
 
 export default function ResultsScreen({ navigation, route }: Props) {
   const { scanResult } = route.params;
@@ -48,7 +57,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
   const handleShare = async () => {
     try {
       await Share.share({
-        message: `I just scanned a medicine with VeriMed. Result: ${scanResult.isCounterfeit ? 'COUNTERFEIT DETECTED' : 'AUTHENTIC'}. Medicine: ${scanResult.medicine.name}`,
+        message: `I just scanned a medicine with VeriMed. Result: ${status.text}. This is a prototype, so please check with a pharmacist.`,
         title: 'VeriMed Scan Result',
       });
     } catch (error) {
@@ -56,36 +65,27 @@ export default function ResultsScreen({ navigation, route }: Props) {
     }
   };
 
-  const getStatusColor = () => {
-    if (scanResult.isCounterfeit) return '#D32F2F';
-    if (scanResult.confidence < 0.8) return '#F57C00';
-    return '#2E7D32';
-  };
-
-  const getStatusText = () => {
-    if (scanResult.isCounterfeit) return 'COUNTERFEIT DETECTED';
-    if (scanResult.confidence < 0.8) return 'SUSPICIOUS';
-    return 'AUTHENTIC';
-  };
-
-  const getStatusIcon = () => {
-    if (scanResult.isCounterfeit) return 'warning';
-    if (scanResult.confidence < 0.8) return 'alert-circle';
-    return 'checkmark-circle';
-  };
+  const status = STATUS[scanResult.verdict];
+  const checks = [
+    { label: 'Packaging', score: scanResult.analysisDetails.packagingScore },
+    { label: 'Pill', score: scanResult.analysisDetails.pillScore },
+    { label: 'Batch code', score: scanResult.analysisDetails.batchCodeScore },
+  ];
 
   return (
     <ScrollView style={styles.container}>
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: getStatusColor() }]}>
+      <View style={[styles.header, { backgroundColor: status.color }]}>
         <Ionicons 
-          name={getStatusIcon() as keyof typeof Ionicons.glyphMap} 
+          name={status.icon} 
           size={48} 
           color="white" 
         />
-        <Text style={styles.statusText}>{getStatusText()}</Text>
+        <Text style={styles.statusText}>{status.text}</Text>
         <Text style={styles.confidenceText}>
-          Confidence: {Math.round(scanResult.confidence * 100)}%
+          {scanResult.confidence === null
+            ? 'Ask a pharmacist to check it'
+            : `Confidence: ${Math.round(scanResult.confidence * 100)}%`}
         </Text>
       </View>
 
@@ -116,66 +116,31 @@ export default function ResultsScreen({ navigation, route }: Props) {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Analysis Breakdown</Text>
         <View style={styles.analysisCard}>
-          <View style={styles.analysisRow}>
-            <Text style={styles.analysisLabel}>Packaging Score:</Text>
-            <View style={styles.scoreContainer}>
-              <View style={styles.scoreBar}>
-                <View 
-                  style={[
-                    styles.scoreFill, 
-                    { width: `${scanResult.analysisDetails.packagingScore * 100}%` }
-                  ]} 
-                />
-              </View>
-              <Text style={styles.scoreText}>
-                {Math.round(scanResult.analysisDetails.packagingScore * 100)}%
-              </Text>
+          {checks.map(({ label, score }) => (
+            <View key={label} style={styles.analysisRow}>
+              <Text style={styles.analysisLabel}>{label}</Text>
+              {score === null ? (
+                <Text style={styles.scoreText}>Not checked</Text>
+              ) : (
+                <View style={styles.scoreContainer}>
+                  <View style={styles.scoreBar}>
+                    <View style={[styles.scoreFill, { width: `${score * 100}%` }]} />
+                  </View>
+                  <Text style={styles.scoreText}>{Math.round(score * 100)}%</Text>
+                </View>
+              )}
             </View>
-          </View>
-          
-          <View style={styles.analysisRow}>
-            <Text style={styles.analysisLabel}>Pill Recognition:</Text>
-            <View style={styles.scoreContainer}>
-              <View style={styles.scoreBar}>
-                <View 
-                  style={[
-                    styles.scoreFill, 
-                    { width: `${scanResult.analysisDetails.pillScore * 100}%` }
-                  ]} 
-                />
-              </View>
-              <Text style={styles.scoreText}>
-                {Math.round(scanResult.analysisDetails.pillScore * 100)}%
-              </Text>
-            </View>
-          </View>
-          
-          <View style={styles.analysisRow}>
-            <Text style={styles.analysisLabel}>Batch Code:</Text>
-            <View style={styles.scoreContainer}>
-              <View style={styles.scoreBar}>
-                <View 
-                  style={[
-                    styles.scoreFill, 
-                    { width: `${scanResult.analysisDetails.batchCodeScore * 100}%` }
-                  ]} 
-                />
-              </View>
-              <Text style={styles.scoreText}>
-                {Math.round(scanResult.analysisDetails.batchCodeScore * 100)}%
-              </Text>
-            </View>
-          </View>
+          ))}
         </View>
       </View>
 
       {/* Recommendations */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Recommendations</Text>
+        <Text style={styles.sectionTitle}>What this means</Text>
         <View style={styles.recommendationsCard}>
           {scanResult.recommendations.map((recommendation: string, index: number) => (
             <View key={index} style={styles.recommendationItem}>
-              <Ionicons name="checkmark" size={16} color="#2E7D32" />
+              <Ionicons name="information-circle" size={16} color={status.color} />
               <Text style={styles.recommendationText}>{recommendation}</Text>
             </View>
           ))}
@@ -184,7 +149,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
 
       {/* Action Buttons */}
       <View style={styles.actionsContainer}>
-        {scanResult.isCounterfeit && (
+        {scanResult.verdict === 'counterfeit' && (
           <TouchableOpacity 
             style={[styles.actionButton, styles.reportButton]}
             onPress={handleReportCounterfeit}

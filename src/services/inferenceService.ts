@@ -3,7 +3,7 @@ import * as tf from '@tensorflow/tfjs';
 import '@tensorflow/tfjs-react-native';
 import { modelDeploymentService } from './modelDeployment';
 import { imagePreprocessingService } from '../utils/imagePreprocessing';
-import { MLPrediction, ScanResult } from '../types';
+import { decideVerdict, ModelScores, Verdict } from '../utils/verdict';
 
 export interface InferenceConfig {
   confidenceThreshold: number;
@@ -15,14 +15,10 @@ export interface InferenceConfig {
 }
 
 export interface InferenceResult {
-  isCounterfeit: boolean;
-  confidence: number;
-  individualScores: {
-    packaging: number;
-    pill: number;
-    batchCode: number;
-  };
-  fusionScore: number;
+  verdict: Verdict;
+  confidence: number | null; // null when the verdict is "unknown"
+  individualScores: ModelScores; // null for any check that didn't run
+  fusionScore: number | null;
   reasoning: string[];
   processingTime: number;
   modelVersions: {
@@ -70,12 +66,6 @@ class InferenceService {
 
     const startTime = Date.now();
     const reasoning: string[] = [];
-    const individualScores = {
-      packaging: 0,
-      pill: 0,
-      batchCode: 0,
-    };
-
     try {
       // Preprocess the image
       const processedImage = await this.preprocessImageForInference(imageUri, imageType);
@@ -83,38 +73,29 @@ class InferenceService {
       // Run individual model inferences
       const modelResults = await this.runIndividualModels(processedImage, imageType);
       
-      // Extract individual scores
-      if (modelResults.packaging !== null) {
-        individualScores.packaging = modelResults.packaging;
-        reasoning.push(`Packaging analysis: ${(modelResults.packaging * 100).toFixed(1)}% authentic`);
-      }
-      
-      if (modelResults.pill !== null) {
-        individualScores.pill = modelResults.pill;
-        reasoning.push(`Pill recognition: ${(modelResults.pill * 100).toFixed(1)}% authentic`);
-      }
-      
-      if (modelResults.batchCode !== null) {
-        individualScores.batchCode = modelResults.batchCode;
-        reasoning.push(`Batch code validation: ${(modelResults.batchCode * 100).toFixed(1)}% authentic`);
-      }
+      const individualScores: ModelScores = modelResults;
+      const percent = (score: number) => `${(score * 100).toFixed(1)}% authentic`;
+      if (individualScores.packaging !== null) reasoning.push(`Packaging: ${percent(individualScores.packaging)}`);
+      if (individualScores.pill !== null) reasoning.push(`Pill: ${percent(individualScores.pill)}`);
+      if (individualScores.batchCode !== null) reasoning.push(`Batch code: ${percent(individualScores.batchCode)}`);
 
-      // Run fusion model if enabled
-      let fusionScore = 0;
-      if (this.config.enableFusion && (modelResults.packaging !== null || modelResults.pill !== null || modelResults.batchCode !== null)) {
+      // Combine the scores, if at least one check ran
+      let fusionScore: number | null = null;
+      if (this.config.enableFusion && Object.values(individualScores).some(score => score !== null)) {
         fusionScore = await this.runFusionModel(modelResults);
-        reasoning.push(`Fusion analysis: ${(fusionScore * 100).toFixed(1)}% authentic`);
+        if (fusionScore !== null) reasoning.push(`Combined: ${percent(fusionScore)}`);
       }
 
-      // Calculate final confidence
-      const finalConfidence = this.calculateFinalConfidence(individualScores, fusionScore);
-      const isCounterfeit = finalConfidence < this.config.confidenceThreshold;
-
-      // Add final reasoning
-      if (isCounterfeit) {
-        reasoning.push(`⚠️ Medicine appears to be COUNTERFEIT (${(finalConfidence * 100).toFixed(1)}% confidence)`);
-      } else {
-        reasoning.push(`✅ Medicine appears to be AUTHENTIC (${(finalConfidence * 100).toFixed(1)}% confidence)`);
+      const { verdict, confidence, reason } = decideVerdict(
+        individualScores,
+        fusionScore,
+        this.config.confidenceThreshold
+      );
+      reasoning.unshift(reason);
+      if (verdict === 'unknown') {
+        reasoning.push('This scan says nothing about whether the medicine is safe. Please ask a pharmacist.');
+      } else if (verdict === 'counterfeit') {
+        reasoning.push('Do not take this medicine until a pharmacist has checked it.');
       }
 
       // Get model versions
@@ -123,8 +104,8 @@ class InferenceService {
       const processingTime = Date.now() - startTime;
 
       return {
-        isCounterfeit,
-        confidence: finalConfidence,
+        verdict,
+        confidence,
         individualScores,
         fusionScore,
         reasoning,
@@ -211,18 +192,16 @@ class InferenceService {
     packaging: number | null;
     pill: number | null;
     batchCode: number | null;
-  }): Promise<number> {
+  }): Promise<number | null> {
     try {
       const fusionModel = await modelDeploymentService.getActiveModel('fusion');
-      if (!fusionModel) {
-        throw new Error('Fusion model not available');
-      }
+      if (!fusionModel) return null;
 
       // Prepare fusion input (3 scores)
       const fusionInput = tf.tensor2d([[
-        individualResults.packaging || 0.5,
-        individualResults.pill || 0.5,
-        individualResults.batchCode || 0.5,
+        individualResults.packaging ?? 0.5,
+        individualResults.pill ?? 0.5,
+        individualResults.batchCode ?? 0.5,
       ]]);
 
       const fusionPrediction = await modelDeploymentService.runInference('fusion', fusionInput);
@@ -230,7 +209,7 @@ class InferenceService {
 
     } catch (error) {
       console.error('Fusion model inference failed:', error);
-      return 0.5; // Default neutral score
+      return null;
     }
   }
 
@@ -269,51 +248,6 @@ class InferenceService {
   private async extractConfidence(prediction: tf.Tensor): Promise<number> {
     const data = await prediction.data();
     return data[0]; // Assuming single output
-  }
-
-  // Calculate final confidence score
-  private calculateFinalConfidence(
-    individualScores: { packaging: number; pill: number; batchCode: number },
-    fusionScore: number
-  ): number {
-    if (fusionScore > 0) {
-      // Use fusion score as primary
-      return fusionScore;
-    }
-
-    // Weighted average of individual scores
-    const scores = [];
-    const weights = [];
-
-    if (individualScores.packaging > 0) {
-      scores.push(individualScores.packaging);
-      weights.push(0.4); // Packaging is most important
-    }
-
-    if (individualScores.pill > 0) {
-      scores.push(individualScores.pill);
-      weights.push(0.3); // Pill recognition is important
-    }
-
-    if (individualScores.batchCode > 0) {
-      scores.push(individualScores.batchCode);
-      weights.push(0.3); // Batch code validation is important
-    }
-
-    if (scores.length === 0) {
-      return 0.5; // Default neutral score
-    }
-
-    // Calculate weighted average
-    let weightedSum = 0;
-    let totalWeight = 0;
-
-    for (let i = 0; i < scores.length; i++) {
-      weightedSum += scores[i] * weights[i];
-      totalWeight += weights[i];
-    }
-
-    return weightedSum / totalWeight;
   }
 
   // Get model versions

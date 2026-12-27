@@ -64,7 +64,7 @@ class ImagePreprocessingService {
       let normalizedData: number[][][] | undefined;
       if (options.normalize) {
         normalizedData = await this.normalizeImage(processedImage.uri);
-        preprocessingSteps.push('normalize');
+        if (normalizedData) preprocessingSteps.push('normalize');
       }
 
       // Step 4: Apply augmentation if requested
@@ -134,8 +134,6 @@ class ImagePreprocessingService {
     return await ImageManipulator.manipulateAsync(
       imageUri,
       [
-        // Enhance contrast for better text recognition
-        { flip: ImageManipulator.FlipType.None },
         // Ensure consistent orientation
         { rotate: 0 },
       ],
@@ -150,8 +148,6 @@ class ImagePreprocessingService {
     return await ImageManipulator.manipulateAsync(
       imageUri,
       [
-        // Enhance for shape recognition
-        { flip: ImageManipulator.FlipType.None },
         { rotate: 0 },
       ],
       { compress: 0.9, format: ImageManipulator.SaveFormat.JPEG }
@@ -165,28 +161,17 @@ class ImagePreprocessingService {
     return await ImageManipulator.manipulateAsync(
       imageUri,
       [
-        // Enhance for OCR
-        { flip: ImageManipulator.FlipType.None },
         { rotate: 0 },
       ],
       { compress: 0.95, format: ImageManipulator.SaveFormat.JPEG }
     );
   }
 
-  private async normalizeImage(imageUri: string): Promise<number[][][]> {
-    // Mock normalized array for demonstration
-    // In a real implementation, this would use TensorFlow.js
-    const mockNormalizedData: number[][][] = [];
-    
-    // Create a 3D array representing RGB channels
-    for (let i = 0; i < 224; i++) {
-      mockNormalizedData[i] = [];
-      for (let j = 0; j < 224; j++) {
-        mockNormalizedData[i][j] = [0.5, 0.5, 0.5]; // Normalized RGB values
-      }
-    }
-    
-    return mockNormalizedData;
+  // Reading pixels from a photo isn't built yet. This used to return a plain grey
+  // image, so a model would have judged the grey instead of the photo. Returning
+  // nothing lets the scan say it can't tell.
+  private async normalizeImage(imageUri: string): Promise<number[][][] | undefined> {
+    return undefined;
   }
 
   private async applyAugmentation(
@@ -195,7 +180,7 @@ class ImagePreprocessingService {
     // Apply random augmentation for data diversity
     const augmentations = [
       { rotate: Math.random() * 20 - 10 }, // Random rotation -10 to +10 degrees
-      { flip: Math.random() > 0.5 ? ImageManipulator.FlipType.Horizontal : ImageManipulator.FlipType.None },
+      ...(Math.random() > 0.5 ? [{ flip: ImageManipulator.FlipType.Horizontal }] : []),
     ];
 
     return await ImageManipulator.manipulateAsync(
